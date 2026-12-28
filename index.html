@@ -540,7 +540,7 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
     intervalo:30,                   // minutos entre os horários oferecidos
     diasAbertos:[1,2,3,4,5,6],      // 0=dom, 1=seg ... 6=sáb
     feriadosExtras:[],              // datas extras fechadas, ex.: "2027-01-02"
-    // períodos com a loja fechada: não dá para retirar nesses dias nem enviar pedido enquanto durar
+    // períodos com a loja fechada: esses dias não aparecem para retirada (pedidos continuam liberados)
     fechamentos:[{de:"2026-12-30", ate:"2027-01-02"}]
   };
   const pad=n=>String(n).padStart(2,"0");
@@ -558,7 +558,7 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
   }
   const fechamentoDe=d=>REGRAS.fechamentos.find(f=>iso(d)>=f.de&&iso(d)<=f.ate);
   const isFeriado=d=>feriados(d.getFullYear()).has(iso(d))||!!fechamentoDe(d);
-  const isoBr=x=>{ const [y,m,d]=x.split("-"); return `${d}/${m}`; };
+  
   const temEncomenda=()=>lines().some(l=>(l.p.categoria||"").trim().toLowerCase()===REGRAS.categoriaEncomenda);
   const DIAS=["dom","seg","ter","qua","qui","sex","sáb"];
   function diasValidos(){
@@ -584,15 +584,6 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
       tSel.innerHTML=opts;
     }
     if(prevT) tSel.value=prevT;
-    const fech=fechamentoDe(new Date());
-    $("#sendBtn").disabled=!!fech;
-    $(".when").style.display=fech?"none":"";
-    if(fech){
-      const vol=new Date(...fech.ate.split("-").map((v,i)=>i===1?v-1:+v)); vol.setDate(vol.getDate()+1);
-      $("#whenLegend").textContent="Loja fechada";
-      $("#whenRule").textContent=`Estamos fechados de ${isoBr(fech.de)} a ${isoBr(fech.ate)}. Os pedidos voltam a ser aceitos em ${pad(vol.getDate())}/${pad(vol.getMonth()+1)}.`;
-      return;
-    }
     $("#whenLegend").textContent=ent?"Quando quer receber?":"Quando vai retirar?";
     $("#whenRule").textContent=`Pedidos com no mínimo ${ante} dia${ante>1?"s":""} de antecedência${ante>REGRAS.antecedencia?" (bolos de encomenda)":""}. ${ent?"Entregas":"Retiradas"} de segunda a sábado, das ${horaTxt(REGRAS.abre)} às ${horaTxt(REGRAS.fecha)}, exceto feriados.`;
   }
@@ -629,7 +620,7 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
     $("#errName").hidden=!!nome; $("#errAddr").hidden=!ent||!!end;
     if(!nome){ $("#fName").focus(); return; }
     if(ent&&!end){ $("#fAddr").focus(); return; }
-    renderWhen(); if($("#sendBtn").disabled) return;
+    renderWhen();
     const dia=$("#fDate").value, hora=$("#fTime").value;
     $("#errWhen").hidden=!!(dia&&hora);
     if(!dia){ $("#fDate").focus(); return; }
