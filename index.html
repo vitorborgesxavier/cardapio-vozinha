@@ -355,6 +355,15 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
     if(/drive\.google\.com|docs\.google\.com/.test(v)&&m) return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w900`;
     return /^https?:\/\//.test(v)?v:"";
   }
+  // nome do produto/arquivo sem acento, maiúsculas, espaços extras e o que estiver entre parênteses
+  const nomeChave=s=>slug(String(s||"").replace(/\([^)]*\)/g," "));
+  // fotos da pasta do Drive (função do Netlify); se falhar, o cardápio abre normalmente sem elas
+  function fotosDaPasta(){
+    if(!/^https?:/.test(location.protocol)) return Promise.resolve([]);
+    const t=new Promise(r=>setTimeout(()=>r([]),5000));
+    const f=fetch("/.netlify/functions/fotos").then(r=>r.ok?r.json():{fotos:[]}).then(j=>j.fotos||[]).catch(()=>[]);
+    return Promise.race([f,t]);
+  }
   // Lê uma aba da planilha pelo Google Visualization (JSONP): funciona aberto do computador, no Netlify e no celular
   let jsonpN=0;
   function getTable(aba){
@@ -386,10 +395,10 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
 
   async function load(){
     try{
-      let lojaT, rows;
+      let lojaT, rows, fotosDrive=[];
       if(DEMO){ rows=csvToTable(DEMO_CSV); LOJA={...DEMO_LOJA}; }
       else {
-        [lojaT, rows]=await Promise.all([getTable(CFG.abaLoja).catch(()=>[[]]), getTable(CFG.abaProdutos)]);
+        [lojaT, rows, fotosDrive]=await Promise.all([getTable(CFG.abaLoja).catch(()=>[[]]), getTable(CFG.abaProdutos), fotosDaPasta()]);
         LOJA={};
         lojaT.slice(1).forEach(r=>{ const k=(r[0]||"").trim().toLowerCase(); if(k) LOJA[k]=(r[1]||"").trim(); });
       }
@@ -406,6 +415,11 @@ Bolo de pote,Bolo de pote,,"R$ 18,00",,sim,,"Ninho, Chocolate, Morango com ninho
         destaque:yes(r[col("destaque")]),
         opcoes:col("opcoes")>-1?String(r[col("opcoes")]||"").split(/[;,\n]/).map(x=>x.trim()).filter(Boolean):[]
       })).filter(p=>p.nome);
+      // produto sem link na coluna "foto" usa a foto da pasta do Drive que tem o mesmo nome
+      if(fotosDrive.length){
+        const mapa={}; fotosDrive.forEach(f=>{ const k=nomeChave(f.nome.replace(/\.[a-z0-9]{2,5}$/i,"")); if(k&&!mapa[k]) mapa[k]=f.id; });
+        PRODUTOS.forEach(p=>{ if(p.foto) return; const id=mapa[nomeChave(p.nome)]; if(id) p.foto=`https://drive.google.com/thumbnail?id=${id}&sz=w900`; });
+      }
       // limpa do carrinho itens que saíram do cardápio
       Object.keys(cart).forEach(k=>{ const [pid,opt]=k.split("::"); const p=PRODUTOS.find(x=>x.id===pid);
         if(!p||!p.disponivel||p.preco==null||(opt&&!p.opcoes.includes(opt))||(!opt&&p.opcoes.length)) delete cart[k]; });
